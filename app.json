@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "LEO-TACTICAL",
+    "slug": "leo-tactical",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-camera",
+      "expo-location",
+      "expo-local-authentication",
+      "expo-task-manager",
+      "expo-background-fetch"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "leo-tactical-2025"
+      }
+    },
+    "owner": "leo-tactical",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/leo-tactical-2025",
+      "enabled": false
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTabletMode": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Required for identity verification and liveness detection",
+        "NSLocationWhenInUseUsageDescription": "Required for location-based operations",
+        "NSFaceIDUsageDescription": "Required for biometric authentication"
+      }
+    },
+    "android": {
+      "useNextNotificationFormat": true,
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    }
+  }
+}
