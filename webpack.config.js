@@ -6,7 +6,7 @@ module.exports = async function (env, argv) {
 
   // Modules that ship modern ESM or rely on babel helpers and need transpilation
   // Modules that ship modern ESM or rely on babel helpers and need transpilation
-  const transpileModules = ['graphql', '@webassemblyjs', 'maplibre-gl', 'three'];
+  const transpileModules = ['graphql', '@webassemblyjs', 'maplibre-gl', 'three', 'expo-three', 'expo-gl'];
 
   // Build an include regex so nested imports are matched too
   const includeRegex = new RegExp(`node_modules/(?:${transpileModules.join('|')})`)

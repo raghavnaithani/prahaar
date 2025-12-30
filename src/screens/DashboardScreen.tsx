@@ -5,12 +5,21 @@ import { View, StyleSheet, Text, ScrollView, TouchableOpacity, SafeAreaView, Pla
 import { useAuthStore } from "@store/authStore"
 import { useTrackingStore } from "@store/trackingStore"
 import { mockTrackingService } from "@mocks/trackingMock"
+import Map3D from "@/src/components/Map3D"
+import EventLog from "@/src/components/EventLog"
+import DataPanel from "@/src/components/DataPanel"
+import type { Alert } from "@/src/types/index"
 
 export default function DashboardScreen({ navigation }: any) {
   const officer = useAuthStore((state) => state.officer)
   const suspects = useTrackingStore((state) => state.suspects)
   const addSuspect = useTrackingStore((state) => state.addSuspect)
+  const alerts = useTrackingStore((state) => state.alerts)
+  const addAlert = useTrackingStore((state) => state.addAlert)
   const [loadingData, setLoadingData] = useState(true)
+  const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null)
+  const [selectedSuspect, setSelectedSuspect] = useState(useTrackingStore.getState().activeSuspect)
+  const [stats, setStats] = useState({ active: 0, resolved: 0, responseTime: 0 })
 
   useEffect(() => {
     const loadSuspects = async () => {
@@ -18,6 +27,9 @@ export default function DashboardScreen({ navigation }: any) {
       try {
         const data = await mockTrackingService.getSuspects()
         data.forEach((suspect) => addSuspect(suspect))
+
+        // Generate mock alerts
+        generateMockAlerts()
       } catch (error) {
         console.error("[v0] Error loading suspects:", error)
       } finally {
@@ -28,63 +40,96 @@ export default function DashboardScreen({ navigation }: any) {
     loadSuspects()
   }, [])
 
+  // Generate mock alerts similar to v0 project
+  const generateMockAlerts = () => {
+    const mockAlertTypes = [
+      { type: "suspect_detected", title: "Suspect Apprehension", message: "Suspicious individual detected in designated area" },
+      { type: "location_breach", title: "Zone Alert", message: "Target moving at high speed on main arterial road" },
+      { type: "watchlist_match", title: "Anomaly Detection", message: "Multiple units deployed to incident location" },
+    ]
+
+    for (let i = 0; i < 8; i++) {
+      const alertData = mockAlertTypes[Math.floor(Math.random() * mockAlertTypes.length)]
+      const alert: Alert = {
+        id: `EVT${Math.random().toString(36).substring(2, 9).toUpperCase()}`,
+        type: alertData.type as any,
+        severity: Math.random() > 0.5 ? "critical" : "warning",
+        title: alertData.title,
+        message: alertData.message,
+        location: {
+          latitude: 34.0522 + (Math.random() - 0.5) * 0.05,
+          longitude: -118.2437 + (Math.random() - 0.5) * 0.05,
+          timestamp: Date.now(),
+        },
+        createdAt: Date.now() - Math.random() * 3600000,
+        acknowledged: Math.random() > 0.3,
+      }
+      addAlert(alert)
+    }
+
+    // Set first alert as selected
+    if (alerts.length > 0) {
+      setSelectedAlert(alerts[0])
+    }
+  }
+
+  // Update stats
+  useEffect(() => {
+    const active = alerts.filter((a) => !a.acknowledged).length
+    const resolved = alerts.filter((a) => a.acknowledged).length
+    setStats({
+      active,
+      resolved,
+      responseTime: Math.floor(Math.random() * 15) + 5,
+    })
+  }, [alerts])
+
+  // Real-time event stream simulation
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const mockAlertTypes = [
+        { type: "suspect_detected", title: "Suspect Apprehension", message: "New suspicious activity detected" },
+        { type: "location_breach", title: "Zone Alert", message: "Perimeter breach detected" },
+      ]
+      const alertData = mockAlertTypes[Math.floor(Math.random() * mockAlertTypes.length)]
+      const alert: Alert = {
+        id: `EVT${Math.random().toString(36).substring(2, 9).toUpperCase()}`,
+        type: alertData.type as any,
+        severity: "warning",
+        title: alertData.title,
+        message: alertData.message,
+        location: {
+          latitude: 34.0522 + (Math.random() - 0.5) * 0.05,
+          longitude: -118.2437 + (Math.random() - 0.5) * 0.05,
+          timestamp: Date.now(),
+        },
+        createdAt: Date.now(),
+        acknowledged: false,
+      }
+      addAlert(alert)
+    }, 8000)
+
+    return () => clearInterval(interval)
+  }, [])
+
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>COMMAND CENTER</Text>
-            <Text style={styles.officerName}>{officer?.name}</Text>
-            <Text style={styles.badge}>{officer?.badgeNumber}</Text>
+      <View style={styles.dashboardLayout}>
+        {/* Left Panel - Event Log */}
+        <EventLog events={alerts} selectedEvent={selectedAlert} onSelectEvent={setSelectedAlert} />
+
+        {/* Center Panel - 3D Map */}
+        <View style={styles.mapContainer}>
+          <View style={styles.headerBar}>
+            <Text style={styles.headerTitle}>TACTICAL TRACKING</Text>
+            <Text style={styles.headerSubtitle}>Real-time Suspect Localization & Route Prediction</Text>
           </View>
+          <Map3D suspects={suspects} selectedSuspect={selectedSuspect} alerts={alerts} />
         </View>
 
-        <View style={styles.statusGrid}>
-          <View style={[styles.statusCard, styles.activeStatus]}>
-            <Text style={styles.statusValue}>{suspects.size}</Text>
-            <Text style={styles.statusLabel}>ACTIVE SUSPECTS</Text>
-          </View>
-          <View style={[styles.statusCard, styles.criticalStatus]}>
-            <Text style={styles.statusValue}>
-              {Array.from(suspects.values()).filter((s) => s.threatLevel === "critical").length}
-            </Text>
-            <Text style={styles.statusLabel}>CRITICAL THREATS</Text>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>WATCHLIST</Text>
-          {Array.from(suspects.values()).map((suspect) => (
-            <TouchableOpacity
-              key={suspect.id}
-              style={styles.suspectCard}
-              onPress={() => {
-                useTrackingStore.getState().setActiveSuspect(suspect)
-                navigation.navigate("Tracking")
-              }}
-            >
-              <View style={styles.suspectHeader}>
-                <Text style={styles.suspectName}>{suspect.name}</Text>
-                <View
-                  style={[
-                    styles.threatBadge,
-                    suspect.threatLevel === "critical" && styles.threatCritical,
-                    suspect.threatLevel === "high" && styles.threatHigh,
-                  ]}
-                >
-                  <Text style={styles.threatText}>{suspect.threatLevel.toUpperCase()}</Text>
-                </View>
-              </View>
-              <Text style={styles.suspectId}>ID: {suspect.id}</Text>
-              {suspect.lastSeen && (
-                <Text style={styles.lastSeen}>
-                  Last: {suspect.lastSeen.latitude.toFixed(4)}, {suspect.lastSeen.longitude.toFixed(4)}
-                </Text>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
+        {/* Right Panel - Data Dashboard */}
+        <DataPanel event={selectedAlert} suspect={selectedSuspect} stats={stats} />
+      </View>
     </SafeAreaView>
   )
 }
@@ -94,119 +139,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#0a0e27",
   },
-  content: {
+  dashboardLayout: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  header: {
-    marginBottom: 24,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1a1f3a",
-  },
-  greeting: {
-    fontSize: 12,
-    color: "#4a5568",
-    letterSpacing: 2,
-    marginBottom: 4,
-  },
-  officerName: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#00ff88",
-    marginBottom: 4,
-  },
-  badge: {
-    fontSize: 12,
-    color: "#4a5568",
-  },
-  statusGrid: {
     flexDirection: "row",
-    gap: 12,
-    marginBottom: 24,
   },
-  statusCard: {
+  mapContainer: {
     flex: 1,
-    backgroundColor: "#0f1427",
-    borderWidth: 1,
-    borderColor: "#1a1f3a",
-    borderRadius: 8,
-    padding: 16,
-    alignItems: "center",
   },
-  activeStatus: {
-    borderColor: "#00ff88",
-  },
-  criticalStatus: {
-    borderColor: "#ff0055",
-  },
-  statusValue: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#00ff88",
-    marginBottom: 4,
-  },
-  statusLabel: {
-    fontSize: 10,
-    color: "#4a5568",
-    letterSpacing: 1,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#4a5568",
-    letterSpacing: 2,
-    marginBottom: 12,
-    textTransform: "uppercase",
-  },
-  suspectCard: {
-    backgroundColor: "#0f1427",
-    borderWidth: 1,
-    borderColor: "#1a1f3a",
-    borderRadius: 8,
+  headerBar: {
     padding: 12,
-    marginBottom: 12,
+    backgroundColor: "rgba(10, 14, 39, 0.8)",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0, 255, 136, 0.3)",
   },
-  suspectHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  suspectName: {
-    fontSize: 14,
+  headerTitle: {
+    fontSize: 16,
     fontWeight: "bold",
-    color: "#ffffff",
+    color: "#00ff88",
+    letterSpacing: 2,
   },
-  threatBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    backgroundColor: "#1a1f3a",
-  },
-  threatCritical: {
-    backgroundColor: "#ff0055",
-  },
-  threatHigh: {
-    backgroundColor: "#ffaa00",
-  },
-  threatText: {
-    fontSize: 9,
-    fontWeight: "bold",
-    color: "#ffffff",
-  },
-  suspectId: {
+  headerSubtitle: {
     fontSize: 11,
     color: "#4a5568",
-    marginBottom: 4,
-  },
-  lastSeen: {
-    fontSize: 10,
-    color: "#00ff88",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    marginTop: 4,
   },
 })

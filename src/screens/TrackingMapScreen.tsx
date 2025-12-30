@@ -9,6 +9,7 @@ import { auditService } from "@/src/services/auditService"
 import { calculateDistance } from "@/src/utils/routePrediction"
 import { APP_CONFIG } from "@/src/config/app-config"
 import { MapboxMap } from "../../components/MapboxMap"
+import Map3D from "@/src/components/Map3D"
 import type { Location, Suspect } from "@/src/types/index"
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window")
@@ -163,6 +164,16 @@ export default function TrackingMapScreen() {
     if (!newState && updateInterval.current) {
       clearInterval(updateInterval.current)
     }
+
+    // If enabling live tracking but nothing is selected, pick the first available suspect
+    if (newState && !selectedSuspect) {
+      const first = suspects.values().next()
+      if (!first.done) {
+        const s = first.value
+        setSelectedSuspect(s)
+        setActiveSuspect(s)
+      }
+    }
   }
 
   const handleSuspectSelection = (suspect: Suspect) => {
@@ -185,7 +196,16 @@ export default function TrackingMapScreen() {
   }
 
   const renderMapVisualization = () => {
-    // If provider is mapbox, show the Mapbox/MapLibre map component (web or native)
+    // Prefer 3D map on web (GL-based), fallback to Mapbox/MapLibre
+    if (Platform.OS === "web") {
+      return (
+        <View style={styles.mapContainer}>
+          <Map3D suspects={suspects} selectedSuspect={selectedSuspect} alerts={[]} trackingMode={liveTracking} />
+        </View>
+      )
+    }
+
+    // If provider is mapbox, show the Mapbox/MapLibre map component (native)
     if (APP_CONFIG.map.provider === "mapbox") {
       return (
         <View style={styles.mapContainer}>
